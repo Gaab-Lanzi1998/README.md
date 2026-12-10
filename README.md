@@ -22,6 +22,8 @@ nmap -sV <IP_DO_ALVO>
 ```
 Apos utilizar o comando, terminal retornara os serviços e versões que estão abertas no IP do alvo.
 
+<img width="1920" height="974" alt="2° Identificação de portas abertas e serviços do IP Alvo" src="https://github.com/user-attachments/assets/a019ccaf-67db-4756-b512-90e76b4ffa67" />
+
 Foi identificado alguns services e version abertas:
 
 * **Service**: FTP, SSH,TELNET, SMTP e etc...
