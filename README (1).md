@@ -141,7 +141,7 @@ medusa -h <IP_DO_ALVO> -U users.txt -P pass.txt -M ftp
 
 A captura abaixo registra a execução da ferramenta e o retorno observado durante a atividade.
 
-![Execução da Medusa no cenário FTP](https://github.com/user-attachments/assets/86057187-a5ae-48ba-ad4a-d88fe6490545)
+<img width="1920" height="974" alt="6° Codigo de ataque + Sucesso no reconhecimento de senha e login" src="https://github.com/user-attachments/assets/da30b574-67c3-498c-b201-7440e3ca7c49" />
 
 ---
 
