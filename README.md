@@ -1,102 +1,174 @@
-# Laboratório de Segurança: autenticação e serviços legados
+# Simulação de Ataque Brute Force com Medusa e Kali Linux
 
-Relatório de um laboratório local com Kali Linux, Metasploitable 2 e DVWA. O exercício avaliou exposição de serviços e controles de autenticação em uma rede isolada, com foco nos riscos e nas medidas de defesa.
+Documentação do desafio prático de cibersegurança, com o objetivo de compreender o funcionamento de ataques de força bruta em ambiente controlado e as principais formas de mitigação.
 
-> **Escopo:** atividade educacional realizada em máquinas virtuais próprias, conectadas por uma rede Host-Only. Não execute testes em sistemas sem autorização explícita.
+---
 
-## Sumário
+## 🛠️ Ambiente e Ferramentas Utilizadas
+* **Virtualizador:** Oracle VirtualBox (rede isolada / Host-Only)
+* **Máquina Atacante:** Kali Linux
+* **Máquina Alvo:** Metasploitable 2
+* **Ferramentas:** Nmap e Medusa
 
-- [Ambiente](#ambiente)
-- [Comandos e ferramentas](#comandos-e-ferramentas)
-- [Cenários e resultados](#cenários-e-resultados)
-- [Conclusões e recomendações](#conclusões-e-recomendações)
-- [Tratamento das capturas](#tratamento-das-capturas)
+---
+## 🔍 1. Metasploitable 2
 
-## Ambiente
+Utilizado para simularmos o ataque e conseguir o IP do alvo.
 
-| Componente | Configuração |
-| --- | --- |
-| Virtualização | Oracle VirtualBox |
-| Rede | Host-Only, isolada |
-| Máquina de análise | Kali Linux |
-| Alvos de laboratório | Metasploitable 2 e DVWA |
-| Ferramentas observadas | Nmap, Medusa, enum4linux, smbclient e ferramentas do navegador |
+* Login: msfadmin
+* Senha: msfadmin
 
-O endereço IP deve ser obtido no próprio laboratório e será referido abaixo como `<IP_DO_LAB>`.
+Após logar, utilizar o comando a seguir para obter o IP da maquina: 
 
-## Comandos e ferramentas
+>ip a
 
-Os comandos abaixo são os que aparecem nas evidências e servem para identificar o host e validar conectividade ou serviço. Os valores de usuário, senha e endereço foram omitidos.
+<img width="720" height="400" alt="1° Utilizando Metasploitable 2 para utilziar o IP A para realizar simulação" src="https://github.com/user-attachments/assets/3f02899d-1aeb-4457-b00a-61ac13893d2a" />
 
-| Comando/ferramenta | Uso no exercício |
-| --- | --- |
-| `ip a` | Consultar os endereços de rede da máquina virtual. |
-| `ping -c 3 <IP_DO_LAB>` | Verificar se o alvo responde na rede isolada. |
-| `nmap -sV <IP_DO_LAB>` | Registrar portas e versões de serviços expostos no laboratório. |
-| `ftp <IP_DO_LAB>` | Confirmar que o serviço FTP responde e observar o banner. |
-| `echo -e` | Criar arquivos de teste locais; os valores usados não são reproduzidos aqui. |
-| `enum4linux` / `smbclient` | Observar informações e acesso SMB no alvo autorizado. |
-| Medusa | Ferramenta usada nos testes controlados de autenticação; os parâmetros e listas de tentativas foram omitidos. |
-| DevTools do navegador | Inspecionar a requisição manual do formulário DVWA e a resposta da aplicação. |
+## 🔍 1. Reconhecimento / Mapeamento
+Antes do ataque, verifiquei a conectividade e os serviços ativos no alvo:
 
-## Cenários e resultados
+```bash
+nmap -sV <IP_DO_ALVO>
+```
+Apos utilizar o comando, terminal retornara os serviços e versões que estão abertas no IP do alvo.
 
-### 1. Descoberta do host e inventário de serviços
+Foi identificado alguns services e version abertas:
 
-**O que foi feito:** o endereço da interface foi consultado no Metasploitable 2. Em seguida, a conectividade foi verificada e os serviços do alvo foram inventariados.
+* **Service**: FTP, SSH,TELNET, SMTP e etc...
 
-**Comandos registrados:** `ip a`, `ping -c 3 <IP_DO_LAB>` e `nmap -sV <IP_DO_LAB>`.
+* **Version**: VSFTPD 2.3.4, OpenSSH 4.7p1 e etc...
 
-**Evidência:** a captura mostra o host respondendo e diversos serviços expostos, incluindo FTP, SSH, HTTP e SMB. A identificação de versões antigas indica necessidade de atualização e revisão da superfície de ataque.
 
-![Saída de ip a no Metasploitable 2](https://github.com/user-attachments/assets/3f02899d-1aeb-4457-b00a-61ac13893d2a)
+<img width="1920" height="974" alt="2° Identificação de portas abertas e serviços do IP Alvo" src="https://github.com/user-attachments/assets/a019ccaf-67db-4756-b512-90e76b4ffa67" />
 
-![Inventário de serviços do host de laboratório](https://github.com/user-attachments/assets/a019ccaf-67db-4756-b512-90e76b4ffa67)
+---
 
-**Resultado: positivo.** O host foi localizado e a exposição de serviços foi documentada.
+## ⚡ 2. Execução do Ataque com Medusa
 
-### 2. Serviço FTP
+### Cenário 1: **ATAQUE FTP
 
-**O que foi feito:** a conexão manual ao FTP confirmou que o serviço estava ativo. As evidências também registram um teste controlado de autenticação no laboratório.
+Foco principal é o serviço FTP, com foco na porta 21, pois é uma porta comum para o serviço explorado, em caso a porta estiver aberta é notavel que esteja rodando em uma versão antiga e pode estar vuneravel.
 
-**Comando registrado:** `ftp <IP_DO_LAB>`. Medusa também foi usada para avaliar a resistência da autenticação, mas sua linha de execução e as listas não são publicadas.
+Wordlist criada para verificar a vulnerabilidade:
 
-**Evidência:** a conexão FTP respondeu com o banner do serviço; uma tentativa manual exibida na captura terminou em falha. Outra captura registra uma combinação aceita durante o teste controlado. As credenciais foram deliberadamente omitidas.
+* **User**: echo -e "user\nmsfadmin\nadmin\nroot" > users.txt
+* **Password**: echo -e "123456\npassword\nqwerty\nmsfadmin" > pass.txt
+* 
+<img width="1920" height="974" alt="4° Criando Wordlist de Users e Password" src="https://github.com/user-attachments/assets/95b70c79-4b56-4f67-9808-8ed9360e7e8a" />
 
-![Conexão manual ao serviço FTP no laboratório](https://github.com/user-attachments/assets/48e50729-045a-48ba-ad4a-d88fe6490545)
+Wordlist criada com foco de identificar um padrão para facilitar as tentativas de invasão, para identificar vunerabilidade de usuarios e senhas
 
-**Resultado: positivo.** O teste encontrou uma credencial fraca no ambiente de laboratório, demonstrando o risco de senhas previsíveis e de manter FTP sem proteção adequada.
+### Vericando se o serviço está ativo**
+Usar comando a seguir + IP do alvo:
 
-### 3. Formulário de autenticação DVWA
+> ftp <IP_DO_ALVO>
 
-**O que foi feito:** o formulário de login foi aberto no navegador e uma tentativa manual foi acompanhada na aba Network. A requisição observada era um `POST`, e a resposta retornou ao formulário com falha de autenticação.
+<img width="1920" height="974" alt="5° Identificando se realmente está ativo" src="https://github.com/user-attachments/assets/48e50729-045a-48ba-ad4a-d88fe6490545" />
 
-**Ferramentas registradas:** DevTools do navegador e Medusa. Os campos enviados, parâmetros e valores de autenticação não são reproduzidos.
+### Iniciando analise 
 
-**Análise do resultado:** a saída atribuída ao teste automatizado contém avisos de método/parâmetro inválido. Por isso, as linhas de “sucesso” dessa saída não bastam para comprovar o resultado; é necessário corrigir a configuração e repetir a validação em uma cópia local do DVWA.
+<img width="1920" height="974" alt="6° Codigo de ataque + Sucesso no reconhecimento de senha e login" src="https://github.com/user-attachments/assets/86057187-a5ae-48c7-a038-da0b9042f37e" />
 
-**Resultado: parcial/inconclusivo.** A inspeção da requisição manual funcionou e confirmou a resposta de falha; o resultado positivo do teste automatizado não foi validado com segurança.
+```bash
+medusa -h <IP_DO_ALVO> -U <USUARIO> -P <CAMINHO_DA_WORDLIST> -M <MODULO>
+```
 
-### 4. Serviço SMB
+**Principais parâmetros utilizados:**
+* `-h`: IP do alvo
+* `-U`: Usuário único ou arquivo com lista de usuários
+* `-P`: Senha única ou arquivo com lista de senhas (*wordlist*)
+* `-M`: Módulo do protocolo/serviço testado (ex.: `ftp`, `smbnt`, `http`)
 
-**O que foi feito:** foram observadas informações de compartilhamento/usuários e realizado um teste de autenticação limitado no SMB do alvo de laboratório.
 
-**Ferramentas registradas:** enum4linux, Medusa e smbclient. Os parâmetros exatos, nomes de conta e credenciais foram omitidos.
+### Cenário 2: **FORMULARIO DVWA
 
-**Análise do resultado:** a evidência registra uma autenticação aceita e acesso a um compartilhamento administrativo no ambiente de teste. Isso indica que a conta usada possuía permissões elevadas.
+1° Criação da Wordlist criada com foco de identificar um padrão para facilitar as tentativas de invasão, para identificar vunerabilidade de usuarios e senhas
 
-**Resultado: positivo.** O acesso SMB foi confirmado no laboratório; em um sistema real, esse nível de exposição exigiria contenção e revisão imediata das permissões.
+Comandos utilizados:
 
-## Conclusões e recomendações
+* **User**:
+> echo -e "user\nmsfadmin\nadmin\nroot" > users.txt
+* **Password**:
+> echo -e "123456\npassword\nqwerty\nmsfadmin" > pass.txt
 
-- Atualizar ou desativar serviços legados que não sejam necessários.
-- Substituir FTP sem criptografia por SFTP ou FTPS e proteger credenciais em trânsito.
-- Remover contas e senhas padrão; usar senhas únicas e fortes e MFA quando disponível.
-- Aplicar limitação progressiva de tentativas, alertas e bloqueio proporcional contra tentativas repetidas.
-- Restringir SMB à rede necessária, desativar acesso convidado e revisar compartilhamentos administrativos.
-- Registrar tentativas de autenticação e monitorar padrões anormais.
-- Revalidar qualquer resultado automatizado na interface e nos registros do serviço; uma mensagem de “sucesso” isolada não é evidência suficiente.
+<img width="1920" height="974" alt="1° Criando Wordlist de Users e Password" src="https://github.com/user-attachments/assets/0867d7a6-acfc-450e-87e4-ab08dd7f6589" />
 
-## Tratamento das capturas
+2° Acessando o formalario:
 
-Algumas capturas originais exibiam credenciais, campos de formulário ou resultados de autenticação em texto legível. Elas foram removidas deste relatório para evitar divulgar esses dados. Antes de republicar evidências, use cópias redigidas e oculte senhas, nomes de usuário, tokens, cookies e dados de rede que não sejam necessários. Se alguma credencial capturada ainda for reutilizada em outro ambiente, troque-a.
+Para acessar o DVWA precisamos utilizar o IP do alvo, então segue link:
+
+> https//:<IP_DO_ALVO>/dvwa/login.php
+
+<img width="1920" height="974" alt="2° Formulario" src="https://github.com/user-attachments/assets/dbe41a5b-a69d-4655-b406-e8eeb0bd7ab2" />
+
+3° Acessando barra do desenvolverdor:
+
+As ferramentas de desenvolvedor do navegador foram abertas para observar a comunicação entre o formulário e a aplicação.
+
+<img width="1920" height="974" alt="3° Acessar barra de desenvolvedor" src="https://github.com/user-attachments/assets/94a38b39-8712-48eb-aa65-b8e4df07ad0a" />
+
+4° Analisando netword e request para analisarmos o formulario
+
+Na aba **Network/Rede**, foi feita uma tentativa manual de login para localizar a requisição enviada pelo formulário. Essa etapa ajuda a entender quais informações são transmitidas e como a aplicação responde.
+
+<img width="1920" height="974" alt="4° Verificar em Network + Request para analise" src="https://github.com/user-attachments/assets/246e4540-edea-41c2-8cfd-1337852f9eb9" />]
+
+5° Analisando requisição 
+
+A requisição foi examinada para identificar, em termos gerais, o método utilizado, os campos enviados e as diferenças entre uma resposta de autenticação válida e uma inválida. Tokens, cookies e credenciais devem ser ocultados antes de compartilhar imagens ou publicar o README.
+
+<img width="1920" height="974" alt="5° Identificar a Request do formulario" src="https://github.com/user-attachments/assets/21868c00-234c-4b92-afe9-499811fbe65e" />
+
+6° Utilizando medusa + Script
+
+```bash
+medusa -h <IP_DO_ALVO> -U <USUARIO> -P <CAMINHO_DA_WORDLIST> -M <MODULO>
+-m PAGE: '/caminho/da/pagina.php'\
+-m FORM: '/requisição=do=formulario'\
+-m 'FAIL=retorno_negativo_do_formulario' -t 6
+```
+
+<img width="1920" height="974" alt="6° Utilizando medusa + Script" src="https://github.com/user-attachments/assets/dc6e1a3f-705c-435c-af47-e00b1a142e20" />
+
+7° Retorno da Medusa com a senha correta:
+
+Esse resultado demonstra a importância de limitar tentativas e monitorar falhas de autenticação, conforme imagem a baixo do resultado:
+
+<img width="1920" height="974" alt="7° Analisando e essa foi a senha e login certa que nos retornou 3-4" src="https://github.com/user-attachments/assets/8514fed1-e432-489f-96eb-9196e0db0487" />
+
+8° Formulario acessado com sucesso:
+
+<img width="1920" height="974" alt="8° Formulario Invadido com sucesso" src="https://github.com/user-attachments/assets/cc46fe5b-f539-455d-bcf2-1b389cb8b6f0" />
+
+### Cenário 3: SMB
+
+1° Criação da Wordlist criada com foco de identificar um padrão para facilitar as tentativas de invasão, para identificar vunerabilidade de usuarios e senhas
+
+
+<img width="1920" height="974" alt="1° Criado Wordlist User and Pass" src="https://github.com/user-attachments/assets/b2992af3-cd0d-4d3b-9201-5689e50137b0" />
+
+2° Enumeração de usuarios e numfourlinux
+
+<img width="1920" height="974" alt="2° Enumeração de usuarios enumforlinux" src="https://github.com/user-attachments/assets/e627d44d-ee9f-41fa-8825-6a891cb42e25" />
+ 
+3° Utilizando Medusa com Spray
+
+<img width="1920" height="974" alt="3° Utilizando medusa para com tecnica spray" src="https://github.com/user-attachments/assets/309045d8-50a8-484d-8687-3a1f3acf3ff1" />
+
+4° Identificando se resultado foi positivo:
+
+<img width="1920" height="974" alt="4° Identificando se usuario é ADM ou existe" src="https://github.com/user-attachments/assets/88838f4e-e739-460c-955f-99ef9625c00e" />
+---
+
+## 📊 3. Resultados Obtidos
+*(Resuma o que aconteceu: o Medusa conseguiu descobrir as credenciais? Quanto tempo levou? O que isso mostrou na prática?)*
+
+---
+
+## 🛡️ 4. Medidas de Mitigação e Defesa
+Para proteger sistemas reais contra ataques de força bruta, recomenda-se:
+1. **Políticas de senhas fortes:** evitar senhas padrão ou presentes em *wordlists* comuns.
+2. **Bloqueio de conta (*Account Lockout*):** limitar tentativas consecutivas de login falhas.
+3. **Ferramentas de proteção (IPS):** utilizar soluções como **Fail2ban** para bloquear IPs suspeitos automaticamente.
+4. **Autenticação Multifator (MFA):** impedir acesso apenas com usuário e senha.
+°
