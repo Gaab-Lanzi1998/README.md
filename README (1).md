@@ -136,9 +136,7 @@ medusa -h <IP_DO_ALVO> -U users.txt -P pass.txt -M ftp
 |---|---|
 | `-h` | Define o host de destino do teste. |
 | `-U` | Informa o arquivo que contém a lista de usuários. |
-| `-u` | Informa um único nome de usuário. |
 | `-P` | Informa o arquivo que contém a lista de senhas. |
-| `-p` | Informa uma única senha. |
 | `-M` | Define o módulo do serviço que será testado, neste cenário `ftp`. |
 
 A captura abaixo registra a execução da ferramenta e o retorno observado durante a atividade.
@@ -156,8 +154,8 @@ Neste cenário, o teste foi realizado em um formulário de autenticação da **D
 Foram utilizadas listas de usuários e senhas criadas para o exercício:
 
 ```bash
-printf '%s\n' 'user' 'msfadmin' 'admin' 'root' > users.txt
-printf '%s\n' '123456' 'password' 'qwerty' 'msfadmin' > pass.txt
+echo -e "user\nmsfadmin\nservice> users.txt
+echo -e "123456\npassword\nqwerty\nmsfadmin > pass.txt
 ```
 
 ![Preparação das wordlists para o cenário DVWA](https://github.com/user-attachments/assets/0867d7a6-acfc-450e-87e4-ab08dd7f6589)
@@ -218,7 +216,7 @@ Em seguida, foi realizado o acesso ao formulário para confirmar o resultado no 
 
 ---
 
-## 6. Cenário 3 — Serviço SMB
+## 6. Cenário 3 — Serviço SMN
 
 O terceiro cenário teve como foco o serviço SMB. A atividade envolveu a preparação das listas, a enumeração de informações disponíveis no ambiente e a observação de uma técnica de *password spraying*.
 
