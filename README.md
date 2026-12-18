@@ -1,294 +1,280 @@
-# 🔐 Simulação de Ataque de Força Bruta com Medusa e Kali Linux
+# 🔐 Ransomware Simulado com Python
 
-Documentação de um desafio prático de cibersegurança realizado em **ambiente virtual e controlado**, como parte dos estudos da formação *Cibersegurança do Zero*, da DIO.
+Projeto prático de cibersegurança desenvolvido para fins educacionais. A atividade demonstra, em um laboratório local e controlado, o funcionamento básico de criptografia e descriptografia de arquivos usando Python e a biblioteca `cryptography` (Fernet).
 
-O objetivo foi compreender como tentativas repetidas de autenticação podem expor serviços com credenciais fracas e estudar medidas de prevenção e mitigação.
-
-> ⚠️ **Aviso de segurança:** todos os testes descritos neste documento foram realizados em máquinas virtuais próprias, conectadas por uma rede isolada (*Host-Only*) no VirtualBox. As técnicas não devem ser utilizadas contra sistemas, contas ou redes de terceiros sem autorização expressa.
+> ⚠️ **Aviso de segurança**  
+> Este repositório documenta uma simulação didática. Execute os scripts somente em uma pasta de testes com arquivos descartáveis e de sua propriedade. Não utilize documentos reais, pastas pessoais, unidades compartilhadas ou sistemas de terceiros. Não publique chaves, senhas ou arquivos sensíveis. O código não deve ser usado para causar indisponibilidade ou exigir pagamentos.
 
 ---
 
 ## 📚 Sumário
 
-- [1. Ambiente e ferramentas](#1-ambiente-e-ferramentas)
-- [2. Preparação do laboratório](#2-preparação-do-laboratório)
-- [3. Reconhecimento e mapeamento](#3-reconhecimento-e-mapeamento)
-- [4. Cenário 1 — Serviço FTP](#4-cenário-1--serviço-ftp)
-- [5. Cenário 2 — Formulário DVWA](#5-cenário-2--formulário-dvwa)
-- [6. Cenário 3 — Serviço SMB](#6-cenário-3--serviço-smb)
-- [7. Resultados e aprendizados](#7-resultados-e-aprendizados)
-- [8. Medidas de mitigação e defesa](#8-medidas-de-mitigação-e-defesa)
+- [1. Objetivo do projeto](#1-objetivo-do-projeto)
+- [2. Ambiente e ferramentas](#2-ambiente-e-ferramentas)
+- [3. Estrutura do projeto](#3-estrutura-do-projeto)
+- [4. Etapa 01 — Criptografia](#4-etapa-01--criptografia)
+- [5. Etapa 02 — Descriptografia](#5-etapa-02--descriptografia)
+- [6. Resultado observado](#6-resultado-observado)
+- [7. Dificuldade encontrada: InvalidToken](#7-dificuldade-encontrada-invalidtoken)
+- [8. Medidas de prevenção e defesa](#8-medidas-de-prevenção-e-defesa)
+- [9. Limitações e pontos de atenção do exercício](#9-limitações-e-pontos-de-atenção-do-exercício)
+- [10. Conclusão e aprendizados](#10-conclusão-e-aprendizados)
 
 ---
 
-## 1. Ambiente e ferramentas
+## 1. Objetivo do projeto
+
+O objetivo foi compreender, de forma prática, como um ransomware pode tornar arquivos indisponíveis por meio da criptografia e por que a chave correta é essencial para a recuperação.
+
+A atividade foi dividida em duas etapas:
+
+1. **Criptografia:** geração e armazenamento de uma chave, leitura dos arquivos que estão na pasta de laboratório e gravação do conteúdo criptografado.
+2. **Descriptografia:** leitura da mesma chave, recuperação do conteúdo original e confirmação da restauração pelo terminal.
+
+A mensagem de resgate foi criada apenas para representar, em caráter demonstrativo, o tipo de mensagem associado a esse cenário. O endereço indicado no código é fictício (`XYZ`); não existe operação de pagamento neste projeto.
+
+## 2. Ambiente e ferramentas
 
 | Item | Descrição |
 |---|---|
-| Virtualizador | Oracle VirtualBox |
-| Configuração de rede | Host-Only (rede isolada) |
-| Máquina atacante | Kali Linux |
-| Máquina de laboratório/alvo | Metasploitable 2 |
-| Aplicação web vulnerável | DVWA (Damn Vulnerable Web Application) |
-| Ferramentas | Nmap, Medusa e Enum4linux, conforme as etapas documentadas |
+| Linguagem | Python |
+| Biblioteca externa | `cryptography` |
+| Recurso de criptografia | `cryptography.fernet.Fernet` |
+| Biblioteca padrão | `os` — navegação na pasta de testes |
+| Editor mostrado nas capturas | Visual Studio Code |
+| Escopo dos arquivos | Pasta local `test_files/` |
 
-### Objetivo do laboratório
+### Instalação da dependência
 
-- Identificar máquinas e serviços ativos na rede isolada.
-- Reconhecer serviços e versões por meio do Nmap.
-- Entender como listas de usuários e senhas (*wordlists*) são utilizadas em testes de autenticação.
-- Observar respostas de autenticação em serviços FTP, aplicações web e SMB.
-- Relacionar os resultados com medidas de defesa.
-
----
-
-## 2. Preparação do laboratório
-
-### 2.1. Identificação do endereço IP no Metasploitable 2
-
-Após iniciar a máquina Metasploitable 2 e realizar o login no ambiente de laboratório, utilize o comando abaixo para consultar as interfaces de rede e identificar o endereço IP:
+Com o Python instalado, instale a biblioteca utilizada pelo projeto:
 
 ```bash
-ip a
+pip install -r requirements.txt
 ```
 
-**Credenciais padrão do laboratório:**
+### Execução no laboratório local
 
-- Usuário: `msfadmin`
-- Senha: `msfadmin`
-
-> Essas credenciais são específicas da máquina vulnerável utilizada no exercício. Não devem ser reutilizadas em sistemas reais.
-
-![Terminal do Metasploitable 2 com a identificação do endereço IP](https://github.com/user-attachments/assets/3f02899d-1aeb-4457-b00a-61ac13893d2a)
-
----
-
-## 3. Reconhecimento e mapeamento
-
-Antes dos testes de autenticação, foi realizado o reconhecimento dos serviços disponíveis na máquina de laboratório.
+1. Coloque somente arquivos fictícios e descartáveis em `test_files/`.
+2. Execute a etapa de criptografia uma única vez:
 
 ```bash
-nmap -sV <IP_DO_ALVO>
+python ransoware.py
 ```
 
-O parâmetro `-sV` solicita a identificação dos serviços e de suas versões. O resultado permite observar quais portas estão abertas e quais serviços foram identificados.
-
-Entre os serviços observados durante a atividade estavam:
-
-- **FTP** — associado normalmente à porta 21.
-- **SSH** — associado normalmente à porta 22.
-- **Telnet** — associado normalmente à porta 23.
-- **SMTP** — associado normalmente à porta 25.
-
-Também foram identificadas versões de serviços, como VSFTPD 2.3.4 e OpenSSH 4.7p1, conforme a saída apresentada na captura.
-
-> A identificação de uma versão antiga é um indício que merece investigação, mas, isoladamente, não confirma que o serviço esteja vulnerável.
-
-![Resultado do Nmap com portas, serviços e versões identificados](https://github.com/user-attachments/assets/a019ccaf-67db-4756-b512-90e76b4ffa67)
-
----
-
-## 4. Cenário 1 — Serviço FTP
-
-O primeiro cenário teve como foco o serviço FTP. O objetivo foi observar o processo de autenticação em um serviço disponível na máquina de laboratório.
-
-### 4.1. Criação das wordlists
-
-Foram criados dois arquivos de teste: um contendo nomes de usuários e outro contendo senhas. O comando `printf` foi utilizado para gravar cada valor em uma linha.
-
-**Lista de usuários — `users.txt`:**
+3. Sem executar novamente a etapa anterior, recupere os arquivos com a mesma chave:
 
 ```bash
-printf '%s\n' 'user' 'msfadmin' 'admin' 'root' > users.txt
+python descriptografar.py
 ```
 
-**Lista de senhas — `pass.txt`:**
+No PowerShell do Windows, os comandos também podem ser escritos como `python .\ransoware.py` e `python .\descriptografar.py`. A execução altera o conteúdo dos arquivos da pasta `test_files/`; faça isso somente com cópias descartáveis. O script de criptografia gera uma nova chave sempre que é iniciado e substitui a chave anterior.
 
-```bash
-printf '%s\n' '123456' 'password' 'qwerty' 'msfadmin' > pass.txt
-```
-
-Essas listas foram criadas exclusivamente para o exercício, com poucas entradas e valores de teste.
-
-![Criação das wordlists de usuários e senhas no Kali Linux](https://github.com/user-attachments/assets/95b70c79-4b56-4f67-9808-8ed9360e7e8a)
-
-### 4.2. Verificação do serviço
-
-Para verificar a resposta do serviço FTP no endereço do laboratório, foi utilizado:
-
-```bash
-ftp <IP_DO_ALVO>
-```
-
-![Verificação da disponibilidade do serviço FTP](https://github.com/user-attachments/assets/48e50729-045a-48ba-ad4a-d88fe6490545)
-
-### 4.3. Teste controlado com Medusa
-
-A Medusa foi utilizada para testar a autenticação no serviço FTP com as listas preparadas para o laboratório.
-
-```bash
-medusa -h <IP_DO_ALVO> -U users.txt -P pass.txt -M ftp
-```
-
-**Significado dos principais parâmetros:**
-
-| Parâmetro | Função |
-|---|---|
-| `-h` | Define o host de destino do teste. |
-| `-U` | Informa o arquivo que contém a lista de usuários. |
-| `-P` | Informa o arquivo que contém a lista de senhas. |
-| `-M` | Define o módulo do serviço que será testado, neste cenário `ftp`. |
-
-A captura abaixo registra a execução da ferramenta e o retorno observado durante a atividade.
-
-<img width="1920" height="974" alt="6° Codigo de ataque + Sucesso no reconhecimento de senha e login" src="https://github.com/user-attachments/assets/da30b574-67c3-498c-b201-7440e3ca7c49" />
-
----
-
-## 5. Cenário 2 — Formulário DVWA
-
-Neste cenário, o teste foi realizado em um formulário de autenticação da **DVWA**, uma aplicação intencionalmente vulnerável utilizada para estudos de segurança em laboratório.
-
-### 5.1. Preparação das wordlists
-
-Foram utilizadas listas de usuários e senhas criadas para o exercício:
-
-```bash
-echo -e "user\nmsfadmin\nservice> users.txt
-echo -e "123456\npassword\nqwerty\nmsfadmin > pass.txt
-```
-
-![Preparação das wordlists para o cenário DVWA](https://github.com/user-attachments/assets/0867d7a6-acfc-450e-87e4-ab08dd7f6589)
-
-### 5.2. Acesso à página de login
-
-Com o endereço IP identificado na rede isolada, a página de login da DVWA foi acessada pelo navegador:
+## 3. Estrutura do projeto
 
 ```text
-http://<IP_DO_ALVO>/dvwa/login.php
+ransomware-simulado/
+├── imagens/
+│   ├── criptografia/       # Registros 01 a 12
+│   └── descriptografia/    # Registros 01 a 08
+├── test_files/             # Pasta local para arquivos fictícios
+├── ransoware.py            # Script da etapa de criptografia
+├── descriptografar.py      # Script da etapa de recuperação
+├── requirements.txt        # Dependência Python
+├── .gitignore              # Impede o envio de chaves e arquivos locais
+└── README.md
 ```
 
-![Página de autenticação da DVWA](https://github.com/user-attachments/assets/dbe41a5b-a69d-4655-b406-e8eeb0bd7ab2)
-
-### 5.3. Inspeção das ferramentas do desenvolvedor
-
-As ferramentas de desenvolvedor do navegador foram abertas para observar a comunicação entre o formulário e a aplicação.
-
-![Ferramentas de desenvolvedor do navegador](https://github.com/user-attachments/assets/94a38b39-8712-48eb-aa65-b8e4df07ad0a)
-
-### 5.4. Análise da requisição na aba Network
-
-Na aba **Network/Rede**, foi realizada uma tentativa manual de login para localizar a requisição enviada pelo formulário.
-
-Essa análise permite observar, em contexto, informações como o método HTTP, o endereço solicitado, os campos enviados e a resposta retornada pela aplicação.
-
-![Análise da requisição do formulário na aba Network](https://github.com/user-attachments/assets/246e4540-edea-41c2-8cfd-1337852f9eb9)
-
-### 5.5. Observação dos dados enviados
-
-A requisição foi examinada para compreender como o formulário transmite os dados e como a aplicação diferencia uma autenticação válida de uma tentativa inválida.
-
-**Atenção:** antes de publicar capturas, oculte senhas, cookies, tokens de sessão, identificadores e quaisquer outros dados que possam permitir o acesso à aplicação.
-
-![Detalhes da requisição do formulário](https://github.com/user-attachments/assets/21868c00-234c-4b92-afe9-499811fbe65e)
-
-### 5.6. Teste documentado com Medusa
-
-A execução no cenário web depende dos parâmetros específicos do módulo utilizado e da estrutura do formulário. Por isso, o comando abaixo é apresentado como **modelo de referência**, e não como uma linha pronta para ser executada sem adaptação:
-
-```bash
-medusa -h <IP_DO_ALVO> -U users.txt -P pass.txt -M <MODULO_HTTP> -t 6
-```
-
-Os parâmetros específicos da página, dos campos do formulário e da mensagem de falha devem ser documentados de acordo com a configuração observada no laboratório e com a ajuda da versão do módulo instalada.
-
-![Execução da Medusa no cenário DVWA](https://github.com/user-attachments/assets/dc6e1a3f-705c-435c-af47-e00b1a142e20)
-
-### 5.7. Verificação do resultado
-
-Após a execução, o retorno da ferramenta foi analisado para verificar se houve identificação de uma combinação de autenticação válida.
-
-![Retorno observado na execução da Medusa no cenário DVWA](https://github.com/user-attachments/assets/8514fed1-e432-489f-96eb-9196e0db0487)
-
-Em seguida, foi realizado o acesso ao formulário para confirmar o resultado no ambiente de laboratório.
-
-![Formulário DVWA acessado após o teste](https://github.com/user-attachments/assets/cc46fe5b-f539-455d-bcf2-1b389cb8b6f0)
+**Importante:** `chave.key`, `LEIA ISSO.txt` e o conteúdo local de `test_files/` não devem ser enviados ao GitHub. O arquivo `.gitignore` já contém regras para evitar esse envio. A pasta `test_files/` deve receber somente arquivos fictícios e descartáveis durante a execução local.
 
 ---
 
-## 6. Cenário 3 — Serviço SMN
+## 4. Etapa 01 — Criptografia
 
-O terceiro cenário teve como foco o serviço SMB. A atividade envolveu a preparação das listas, a enumeração de informações disponíveis no ambiente e a observação de uma técnica de *password spraying*.
+Nesta etapa, o script `ransoware.py` utiliza a biblioteca Fernet para gerar uma chave e criptografar os arquivos encontrados dentro de `test_files/`.
 
-### 6.1. Preparação das wordlists
+### 4.1. Preparação do ambiente
 
-Foram utilizadas listas de usuários e senhas preparadas para o laboratório.
+A primeira captura mostra a pasta do projeto e os arquivos de teste utilizados durante a atividade.
 
-![Wordlists utilizadas no cenário SMB](https://github.com/user-attachments/assets/b2992af3-cd0d-4d3b-9201-5689e50137b0)
+![Registro 01 — Ambiente de teste](imagens/criptografia/01-ambiente-de-testes.png)
 
-### 6.2. Enumeração de informações
+### 4.2. Importação das bibliotecas
 
-Foi realizada uma etapa de enumeração com a ferramenta Enum4linux para observar informações disponibilizadas pelo serviço SMB no ambiente de teste.
+O código importa `Fernet`, responsável pelas operações criptográficas, e `os`, utilizado para percorrer o diretório de testes.
 
-![Enumeração de informações do SMB com Enum4linux](https://github.com/user-attachments/assets/e627d44d-ee9f-41fa-8825-6a891cb42e25)
+![Registro 02 — Bibliotecas utilizadas](imagens/criptografia/02-bibliotecas-utilizadas.png)
 
-### 6.3. Teste de autenticação
+### 4.3. Geração da chave
 
-Também foi observada a técnica de **password spraying**, que consiste em testar uma senha por vez contra diferentes usuários. Em ambientes reais, essa prática pode ser difícil de perceber quando não há monitoramento e limitação adequada de tentativas.
+A função `gerar_chave()` chama `Fernet.generate_key()` e grava o resultado no arquivo local `chave.key`. Essa chave será necessária na etapa de descriptografia.
 
-No laboratório, a Medusa foi utilizada para observar o comportamento do serviço e os retornos de autenticação.
+![Registro 03 — Geração da chave](imagens/criptografia/03-geracao-da-chave.png)
 
-![Execução do teste de password spraying no cenário SMB](https://github.com/user-attachments/assets/309045d8-50a8-484d-8687-3a1f3acf3ff1)
+### 4.4. Carregamento da chave
 
-### 6.4. Análise do retorno
+A função `carregar_chave()` abre o arquivo em modo binário (`rb`) e lê a chave armazenada.
 
-O retorno foi verificado para identificar se o serviço indicou uma autenticação válida e quais informações poderiam ser confirmadas no ambiente de teste.
+![Registro 04 — Carregamento da chave](imagens/criptografia/04-carregamento-da-chave.png)
 
-> Uma autenticação válida não significa, por si só, que a conta tenha privilégios administrativos. A permissão precisa ser verificada separadamente.
+### 4.5. Função de criptografia
 
-![Análise do resultado no cenário SMB](https://github.com/user-attachments/assets/88838f4e-e739-460c-955f-99ef9625c00e)
+A função `criptografar_arquivo()` lê os bytes do arquivo, aplica `fernet.encrypt()` e grava o resultado no mesmo caminho. Com isso, o conteúdo original deixa de ficar legível até que seja descriptografado com a chave correspondente.
+
+![Registro 05 — Função de criptografia](imagens/criptografia/05-funcao-de-criptografia.png)
+
+### 4.6. Localização dos arquivos
+
+A função `encontrar_arquivos()` percorre a pasta indicada com `os.walk()` e monta uma lista dos caminhos encontrados. Na execução documentada, o diretório informado foi `test_files`.
+
+![Registro 06 — Localização dos arquivos](imagens/criptografia/06-localizacao-dos-arquivos.png)
+
+### 4.7. Mensagem demonstrativa
+
+A função `criar_mensagem_resgate()` cria o arquivo `LEIA ISSO.txt` com um texto demonstrativo. A mensagem faz parte da simulação acadêmica e não representa uma cobrança real.
+
+![Registro 07 — Mensagem demonstrativa](imagens/criptografia/07-mensagem-simulada.png)
+
+### 4.8. Execução principal
+
+A função `main()` reúne as etapas: gera a chave, carrega a chave, localiza os arquivos de teste, chama a função de criptografia para cada arquivo e cria a mensagem demonstrativa.
+
+![Registro 08 — Execução principal](imagens/criptografia/08-execucao-principal.png)
+
+### 4.9. Resultado do arquivo criptografado
+
+A captura apresenta o conteúdo do arquivo após a aplicação da criptografia. O texto original deixa de ser diretamente legível.
+
+![Registro 09 — Arquivo criptografado](imagens/criptografia/09-arquivo-criptografado.png)
+
+### 4.10. Chave gerada
+
+A captura registra a criação do arquivo `chave.key`. O valor da chave foi ocultado na imagem publicada para evitar a exposição de material criptográfico.
+
+![Registro 10 — Chave ocultada](imagens/criptografia/10-chave-gerada-ocultada.png)
+
+### 4.11. Mensagem gerada
+
+Após a execução, o arquivo `LEIA ISSO.txt` aparece no ambiente. A captura registra o resultado da função de criação da mensagem.
+
+![Registro 11 — Mensagem gerada](imagens/criptografia/11-mensagem-gerada.png)
+
+### 4.12. Confirmação no terminal
+
+O terminal registra a mensagem de conclusão apresentada pelo script ao terminar a etapa de criptografia.
+
+![Registro 12 — Execução no terminal](imagens/criptografia/12-resultado-no-terminal.png)
 
 ---
 
-## 7. Resultados e aprendizados
+## 5. Etapa 02 — Descriptografia
 
-Durante a atividade, foi possível acompanhar o reconhecimento de serviços com o Nmap e observar como a Medusa se comporta ao testar credenciais em diferentes serviços de laboratório.
+A segunda etapa utiliza o script `descriptografar.py`. O processo lê a chave armazenada em `chave.key`, localiza os arquivos dentro de `test_files/` e tenta recuperar o conteúdo original.
 
-| Cenário | O que foi observado |
+### 5.1. Importação das bibliotecas
+
+Assim como na primeira etapa, são importados `Fernet` e `os`.
+
+![Registro 01 — Importação das bibliotecas](imagens/descriptografia/01-importacao-das-bibliotecas.png)
+
+### 5.2. Carregamento da mesma chave
+
+A função `carregar_chave()` lê o arquivo `chave.key` em modo binário. É essencial utilizar a mesma chave que foi usada para criptografar os arquivos.
+
+![Registro 02 — Carregamento da chave](imagens/descriptografia/02-carregamento-da-chave.png)
+
+### 5.3. Função de descriptografia
+
+A função `descriptografar_arquivo()` lê o conteúdo criptografado, chama `f.decrypt(dados)` e grava os bytes recuperados no arquivo.
+
+![Registro 03 — Função de descriptografia](imagens/descriptografia/03-funcao-de-descriptografia.png)
+
+### 5.4. Localização dos arquivos
+
+A função `encontrar_arquivos()` percorre o diretório `test_files` e monta a lista utilizada pela rotina de recuperação.
+
+![Registro 04 — Localização dos arquivos](imagens/descriptografia/04-localizacao-dos-arquivos.png)
+
+### 5.5. Execução principal
+
+A função `main()` carrega a chave, percorre os arquivos encontrados e chama `descriptografar_arquivo()` para cada item. O terminal recebe uma mensagem para cada arquivo processado.
+
+![Registro 05 — Execução principal](imagens/descriptografia/05-execucao-principal.png)
+
+### 5.6. Confirmação da execução
+
+A captura mostra o retorno do terminal após a execução do script de descriptografia.
+
+![Registro 06 — Confirmação da execução](imagens/descriptografia/06-confirmacao-da-execucao.png)
+
+### 5.7. Recuperação do arquivo `senhas.txt`
+
+O registro mostra que o arquivo voltou a exibir conteúdo legível. O conteúdo da linha foi ocultado na cópia publicada porque a captura original continha uma senha.
+
+![Registro 07 — Arquivo de senhas restaurado, conteúdo ocultado](imagens/descriptografia/07-arquivo-senhas-restaurado-ocultado.png)
+
+### 5.8. Recuperação do arquivo `dados_confidenciais.txt`
+
+A captura documenta a recuperação do segundo arquivo. Nome e número de documento foram ocultados para proteger os dados pessoais presentes na imagem original.
+
+![Registro 08 — Arquivo de dados restaurado, informações pessoais ocultadas](imagens/descriptografia/08-arquivo-de-dados-restaurado-ocultado.png)
+
+---
+
+## 6. Resultado observado
+
+De acordo com as capturas da atividade:
+
+| Etapa | Resultado documentado |
 |---|---|
-| FTP | A execução registrou um retorno positivo de autenticação, conforme a captura do exercício. |
-| DVWA | O retorno da ferramenta foi conferido com o acesso ao formulário da aplicação. |
-| SMB | Foram realizadas enumeração e observação de tentativas por password spraying; o nível de acesso deve ser confirmado separadamente. |
+| Criptografia | O terminal informou que os arquivos foram criptografados. |
+| Mensagem demonstrativa | O arquivo `LEIA ISSO.txt` foi gerado. |
+| Descriptografia | O terminal informou a recuperação de `dados_confidenciais.txt` e `senhas.txt`. |
+| Conferência | As capturas mostram os arquivos novamente legíveis; os dados sensíveis foram ocultados na versão pública. |
 
-**Principais aprendizados:**
+A atividade demonstra o ciclo de criptografia e recuperação com uma chave simétrica compartilhada entre as duas etapas.
 
-- Serviços expostos precisam ser inventariados e mantidos atualizados.
-- Senhas fracas ou reutilizadas aumentam o risco de acesso indevido.
-- Mensagens de erro e respostas de autenticação podem fornecer pistas sobre o comportamento de uma aplicação.
-- Monitoramento, limitação de tentativas e autenticação multifator ajudam a reduzir o risco.
+## 7. Dificuldade encontrada: InvalidToken
 
-*Observação: não foram informados tempos de execução ou quantidades totais de tentativas; por isso, esses dados não foram estimados.*
+Em uma das capturas da etapa de recuperação aparece a exceção `cryptography.fernet.InvalidToken`. A documentação da biblioteca explica que essa exceção ocorre quando o token fornecido é inválido — por exemplo, quando está malformado ou não possui uma assinatura válida. A captura, sozinha, não permite determinar a causa exata do erro ocorrido durante aquela tentativa.
 
----
+Na sequência registrada, houve uma nova execução do script de criptografia e, depois, o terminal mostrou mensagens de descriptografia para os dois arquivos. Essa experiência reforçou a importância de manter a chave correspondente ao conteúdo criptografado.
 
-## 8. Medidas de mitigação e defesa
+**Ponto crítico do código desenvolvido:** a função `main()` de `ransoware.py` chama `gerar_chave()` sempre que o script é iniciado. Isso sobrescreve a chave anterior. Portanto, executar o script novamente depois de criptografar arquivos pode tornar impossível recuperar os arquivos que foram cifrados com a chave anterior. Em um laboratório, preserve uma cópia segura da chave e não repita a etapa de criptografia sobre arquivos já criptografados.
 
-Para reduzir o risco de ataques de força bruta e password spraying em sistemas reais, recomenda-se:
-
-1. **Política de senhas fortes e exclusivas:** evitar senhas padrão, curtas ou presentes em listas comuns. Não reutilizar a mesma senha em diferentes serviços.
-2. **Autenticação multifator (MFA):** adicionar uma segunda etapa de verificação, reduzindo o impacto de uma senha descoberta.
-3. **Limitação de tentativas:** aplicar atrasos progressivos, limites de tentativas e bloqueios temporários com cuidado para evitar que o mecanismo seja usado para provocar indisponibilidade.
-4. **Monitoramento e alertas:** registrar falhas de autenticação e identificar padrões incomuns, como muitas tentativas distribuídas entre várias contas.
-5. **Ferramentas de proteção:** utilizar soluções adequadas ao serviço, como Fail2ban, para analisar registros e bloquear origens com comportamento suspeito.
-6. **Atualização e redução da superfície de ataque:** manter serviços atualizados, desativar protocolos desnecessários e remover contas e credenciais padrão.
-7. **Privilégio mínimo:** conceder a cada usuário somente as permissões necessárias para suas atividades.
+Referência técnica: [Documentação oficial do Fernet — Cryptography](https://cryptography.io/en/stable/fernet/).
 
 ---
 
-## ✅ Conclusão
+## 8. Medidas de prevenção e defesa
 
-O desafio permitiu compreender, de forma prática e em ambiente isolado, como ferramentas de reconhecimento e teste de autenticação podem revelar riscos relacionados a serviços expostos e credenciais frágeis.
+O exercício ajuda a compreender por que medidas preventivas são importantes para reduzir os impactos de ransomware em ambientes reais.
 
-Mais importante do que executar os testes foi relacionar os resultados às medidas de defesa: senhas robustas, MFA, controle de tentativas, atualização dos serviços e monitoramento contínuo.
+1. **Backups regulares e isolados:** manter cópias atualizadas, protegidas contra alteração por usuários e processos comuns, e testar periodicamente a restauração.
+2. **Princípio do menor privilégio:** limitar as permissões de gravação e acesso de cada usuário e aplicação ao mínimo necessário.
+3. **Antivírus e EDR:** utilizar soluções de proteção atualizadas e monitorar comportamentos incomuns, como alterações em massa de arquivos.
+4. **Firewall e segmentação de rede:** reduzir conexões desnecessárias e limitar a propagação entre equipamentos e segmentos.
+5. **Atualizações:** manter sistema operacional, navegadores e aplicações corrigidos.
+6. **Proteção de credenciais e chaves:** não armazenar chaves junto aos dados criptografados, não publicá-las em repositórios e controlar rigorosamente o acesso.
+7. **Sandbox e laboratório isolado:** analisar arquivos suspeitos em ambientes separados, descartáveis e sem acesso a dados de produção.
+8. **Conscientização dos usuários:** orientar sobre anexos, links, downloads e solicitações suspeitas.
+9. **Plano de resposta a incidentes:** definir procedimentos para isolar equipamentos, preservar evidências, acionar responsáveis e recuperar dados a partir de backups confiáveis.
 
-**Projeto desenvolvido para fins educacionais — DIO | Cibersegurança do Zero.**
+## 9. Limitações e pontos de atenção do exercício
+
+- A atividade é uma demonstração local e não reproduz todos os comportamentos de um ransomware real.
+- Os scripts percorrem os arquivos encontrados no diretório `test_files` indicado no código; por isso, essa pasta deve conter exclusivamente arquivos descartáveis e não deve ser usada para armazenar documentos pessoais.
+- A chave é salva localmente em `chave.key`. A perda ou substituição dessa chave impede a recuperação dos arquivos criptografados com ela.
+- A geração de uma nova chave a cada execução de `ransoware.py` é uma limitação importante identificada no código.
+- As capturas originais continham dados pessoais, senha e valor de chave. Esses trechos foram ocultados nas imagens deste repositório.
+- Para qualquer repetição do exercício, use arquivos fictícios recém-criados, restaure-os antes de iniciar outro ciclo e mantenha uma cópia de segurança independente.
+- O arquivo `.gitignore` ajuda a evitar o envio da chave e dos arquivos locais, mas sempre confira a lista de arquivos antes de fazer `git push`; regras de ignore não removem arquivos que já tenham sido adicionados ao histórico.
+
+## 10. Conclusão e aprendizados
+
+O desafio permitiu acompanhar, na prática, as duas operações de uma criptografia simétrica aplicada a arquivos: transformar o conteúdo original em dados não legíveis e recuperá-lo utilizando a chave correspondente.
+
+Também foi possível observar a importância do gerenciamento de chaves, identificar a exceção `InvalidToken`, reconhecer os riscos de executar novamente uma rotina que gera uma nova chave e relacionar o cenário a medidas de prevenção, detecção e recuperação.
+
+Mais do que reproduzir uma técnica, o principal aprendizado foi compreender como a proteção de dados depende de controles em camadas: backups confiáveis, privilégios mínimos, monitoramento, atualização, conscientização e um processo de resposta a incidentes.
+
+**Projeto desenvolvido para fins educacionais e de conscientização em cibersegurança.**
