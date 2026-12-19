@@ -1,0 +1,12 @@
+# Chave e mensagem geradas localmente — não publicar
+/chave.key
+/LEIA ISSO.txt
+
+# Arquivos locais do laboratório — mantenha apenas dados fictícios
+/test_files/*
+!/test_files/.gitkeep
+
+# Ambiente Python
+.venv/
+__pycache__/
+*.py[cod]
